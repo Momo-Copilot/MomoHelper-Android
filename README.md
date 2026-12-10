@@ -12,7 +12,7 @@
 
 ```ts
 server: {
-  url: 'https://momo.yierbubu.fun'
+  url: 'https://ttxyy.yierbubu.fun'
 }
 ```
 
@@ -53,7 +53,7 @@ sdk.dir=/path/to/android-sdk
 
 ## 原生侧改了什么
 
-全部在 `android/app/src/main/java/fun/yierbubu/momo/MainActivity.java`：
+全部在 `android/app/src/main/java/fun/yierbubu/ttxyy/MainActivity.java`：
 
 **1. 返回键**
 默认按一下直接退出 App。改成 WebView 能回退就回退，到根了才退出。用 `OnBackPressedDispatcher`，不碰已废弃的 `onBackPressed`。
@@ -90,7 +90,7 @@ sdk.dir=/path/to/android-sdk
 要正式签名：
 
 ```bash
-keytool -genkey -v -keystore momo-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias momo
+keytool -genkey -v -keystore ttxyy-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias ttxyy
 ```
 
 然后把 keystore 放在仓库外，配 `android/keystore.properties` 并在 `app/build.gradle` 里读取。

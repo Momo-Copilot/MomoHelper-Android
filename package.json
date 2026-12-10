@@ -1,9 +1,9 @@
 {
-  "name": "momohelper-android",
+  "name": "ttxyy-android",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "天天学英语 Android 壳（Capacitor，远程加载 momo.yierbubu.fun）",
+  "description": "天天学英语 Android 壳（Capacitor，远程加载 ttxyy.yierbubu.fun）",
   "scripts": {
     "sync": "cap sync android",
     "open": "cap open android",

@@ -19,14 +19,14 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def releaseKeystore = System.getenv("KEYSTORE_PATH")
 
 android {
-    namespace = "fun.yierbubu.momo"
+    namespace = "fun.yierbubu.ttxyy"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "fun.yierbubu.momo"
+        applicationId "fun.yierbubu.ttxyy"
         minSdkVersion rootProject.ext.minSdkVersion
-        // versionCode 必须单调递增，否则系统会拒绝覆盖安装。CI 用 run_number 保证。
-        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
-        versionName System.getenv("VERSION_NAME") ?: "1.0"
+        // 用 = 赋值：写成 `versionCode (expr)` 风格的 Groovy 会把括号当方法调用解析
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName = (System.getenv("VERSION_NAME") ?: "1.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -72,7 +72,6 @@ dependencies {
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.test.runner.AndroidJUnitRunner"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }
 

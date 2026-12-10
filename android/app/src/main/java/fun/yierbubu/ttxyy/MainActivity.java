@@ -1,4 +1,4 @@
-package fun.yierbubu.momo;
+package fun.yierbubu.ttxyy;
 
 import android.content.ContentValues;
 import android.content.Context;
@@ -174,16 +174,16 @@ public class MainActivity extends BridgeActivity {
         private String buildFileName(String mime) {
             String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
 
-            if (mime == null || mime.isEmpty()) return "momo-" + stamp + ".bin";
+            if (mime == null || mime.isEmpty()) return "ttxyy-" + stamp + ".bin";
 
-            if (mime.contains("json")) return "momo-" + stamp + ".json";
-            if (mime.contains("png")) return "momo-" + stamp + ".png";
-            if (mime.contains("jpeg") || mime.contains("jpg")) return "momo-" + stamp + ".jpg";
-            if (mime.contains("csv")) return "momo-" + stamp + ".csv";
-            if (mime.contains("markdown")) return "momo-" + stamp + ".md";
-            if (mime.startsWith("text/")) return "momo-" + stamp + ".txt";
+            if (mime.contains("json")) return "ttxyy-" + stamp + ".json";
+            if (mime.contains("png")) return "ttxyy-" + stamp + ".png";
+            if (mime.contains("jpeg") || mime.contains("jpg")) return "ttxyy-" + stamp + ".jpg";
+            if (mime.contains("csv")) return "ttxyy-" + stamp + ".csv";
+            if (mime.contains("markdown")) return "ttxyy-" + stamp + ".md";
+            if (mime.startsWith("text/")) return "ttxyy-" + stamp + ".txt";
 
-            return "momo-" + stamp + ".bin";
+            return "ttxyy-" + stamp + ".bin";
         }
     }
 
