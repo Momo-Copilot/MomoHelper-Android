@@ -1,0 +1,21 @@
+{
+  "name": "momohelper-android",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "天天学英语 Android 壳（Capacitor，远程加载 momo.yierbubu.fun）",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "apk": "cd android && ./gradlew assembleDebug",
+    "apk:release": "cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
+    "typescript": "^7.0.2"
+  }
+}
