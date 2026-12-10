@@ -7,14 +7,26 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+/**
+ * 签名用的环境变量由 CI 注入（GitHub Actions Secrets）。
+ *
+ * 本地没有这些变量时自动回落到 debug 签名，所以 `npm run apk` 依旧能出包自测。
+ *
+ * 为什么线上必须用同一个 keystore：Android 只允许「签名相同」的包覆盖安装。
+ * CI 每次都是全新 runner，默认的 debug keystore 每次重新生成、指纹不同，
+ * 换包就得先卸载——一卸载，WebView 里的词库、收藏、历史记录全没。
+ */
+def releaseKeystore = System.getenv("KEYSTORE_PATH")
+
 android {
     namespace = "fun.yierbubu.momo"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "fun.yierbubu.momo"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // versionCode 必须单调递增，否则系统会拒绝覆盖安装。CI 用 run_number 保证。
+        versionCode (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName System.getenv("VERSION_NAME") ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +34,32 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            /**
+             * 刻意不混淆。Capacitor 通过反射和 @JavascriptInterface 调原生方法，
+             * R8 把这些符号改掉就是「页面能开、点按钮没反应」这种最难查的故障。
+             * 自用壳没有代码保护需求，拿体积换确定性。
+             */
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseKeystore) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
         }
     }
 }
@@ -38,6 +72,7 @@ dependencies {
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.runner.AndroidJUnitRunner"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }
 
