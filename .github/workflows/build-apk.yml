@@ -1,0 +1,86 @@
+name: Build APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: 补 Android SDK 组件
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          # 注意包名带 .0：Capacitor 9 要 compileSdk 37，但 sdkmanager 里没有
+          # "platforms;android-37"，装了会报 Failed to find package。
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: 缓存 Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 同步 Capacitor 配置
+        run: npx cap sync android
+
+      - name: 还原签名文件
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/momo-release.jks"
+
+      - name: 构建 Release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/momo-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ github.ref_name }}
+        run: |
+          cd android
+          ./gradlew assembleRelease --no-daemon --console=plain
+
+      - name: 校验签名一致性
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          SHA=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" \
+                | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          echo "签名指纹: $SHA"
+          # 换过 keystore 就会变，已装机用户升级时会失败，先在这里暴露出来
+          echo "$SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: momohelper-apk-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true
+          name: 天天学英语 ${{ github.ref_name }}
