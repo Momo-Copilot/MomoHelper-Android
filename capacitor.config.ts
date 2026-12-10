@@ -20,9 +20,13 @@ const config: CapacitorConfig = {
 
   /**
    * 远程地址。必须 https —— Android 9+ 默认禁止明文流量，http 会直接白屏。
+   *
+   * 用 ttxyy 这个域名而不是 momo：两者指向同一个 EdgeOne 项目（内容和 Etag 完全一致），
+   * ttxyy 是给终端用户看的正式入口。换域名等于换 origin，WebView 的存储是按 origin
+   * 隔离的，老用户换域名后 Token 要重填、词库要重拉——所以定下来之后别轻易改。
    */
   server: {
-    url: 'https://momo.yierbubu.fun',
+    url: 'https://ttxyy.yierbubu.fun',
     cleartext: false
   },
 
