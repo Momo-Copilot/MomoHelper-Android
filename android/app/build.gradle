@@ -64,6 +64,26 @@ android {
     }
 }
 
+/**
+ * 产物文件名：ttxyy-<版本>.apk（release）/ ttxyy-<版本>-debug.apk（debug）。
+ *
+ * AGP 默认输出 app-release.apk，几个版本堆在下载目录里分不清谁是谁。
+ * 用 variant API 改名（旧 applicationVariants 在 AGP 9 已移除）。
+ * 版本号取自 CI 注入的 VERSION_NAME（tag 名），带 v 前缀的去掉；
+ * 本地没有环境变量时回落到 defaultConfig 里的 1.0。
+ */
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def raw = System.getenv("VERSION_NAME") ?: "1.0"
+        def clean = raw.startsWith("v") ? raw.substring(1) : raw
+        def suffix = variant.buildType == "release" ? "" : "-${variant.buildType}"
+
+        variant.outputs.forEach { output ->
+            output.outputFileName.set("ttxyy-${clean}${suffix}.apk")
+        }
+    }
+}
+
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"

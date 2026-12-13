@@ -51,8 +51,10 @@ ttxyy.yierbubu.fun/login  --点登录-->  accounts.maimemo.com/oidc/auth
 ```bash
 npm install
 npx cap sync android        # 改过配置或插件后跑
-npm run apk                 # → android/app/build/outputs/apk/debug/app-debug.apk
+npm run apk                 # → android/app/build/outputs/apk/debug/ttxyy-1.0-debug.apk
 ```
+
+产物名由 `app/build.gradle` 里的 variant 改名规则决定：`ttxyy-<版本>.apk`（release）、`ttxyy-<版本>-debug.apk`（debug）。版本号来自 CI 注入的 `VERSION_NAME`（tag 名，带 v 会去掉），本地没有该变量时回落到 `1.0`。
 
 设备要求：Android 8.0（API 26）及以上。
 
