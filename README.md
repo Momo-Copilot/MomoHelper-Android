@@ -91,6 +91,42 @@ sdk.dir=/path/to/android-sdk
 
 刻意**没有**启用 EdgeToEdge：网页没为状态栏留安全区，边缘到边缘会让「今天」页的标题被状态栏压住。
 
+**4. 自动更新**
+`UpdateManager.java`：查版本、下载、校验、调安装器。详见下面的「自动更新」一节。
+
+## 自动更新
+
+壳自己会检查新版本，不用手动去 GitHub 下载。
+
+```
+启动 → GET https://ttxyy.yierbubu.fun/api/app/latest
+        （自家边缘函数读 GitHub 最新 Release，KV 缓存 10 分钟）
+     → 版本比当前新？弹窗「立即更新 / 稍后」
+     → DownloadManager 下载 GitHub Release 资产（仓库是 public，匿名可下）
+     → 校验 sha256 → 调系统安装器
+```
+
+实现全在 `UpdateManager.java`，`MainActivity.onCreate` 里调一次 `check()`，
+`onResume` 里调 `onResume()`（从「安装未知应用」授权页回来时接着装）。
+
+几条必须知道的：
+
+- **24 小时节流**：SharedPreferences 记 `last_check_at`。自用壳两三个月才发一版，
+  查得太勤只是浪费请求。用户点了「稍后」的版本也不再提示，版本号变了才问。
+- **debug 包不提示**：本地装的版本号往往比线上新，提示了也装不上。
+- **sha256 校验**：摘要来自 GitHub 的 `asset.digest`，经边缘函数透传。
+  DownloadManager 报「成功」只代表字节写完了，存储满或被中断都可能留半包——
+  半包装上去报的是「解析包时出现问题」，用户根本不知道怎么办。
+- **`REQUEST_INSTALL_PACKAGES` + `file_paths.xml` 的 `<external-files-path>`**：
+  前者让「安装未知应用」入口存在（仍要用户手动允许），后者不给就会在
+  `getUriForFile` 抛 `Failed to find configured root`。
+- **两个前提靠流程保证，代码保证不了**：覆盖安装要签名一致（CI 用固定 keystore），
+  versionCode 要单调递增（CI 用 `run_number`）。换 keystore 等于所有已装机用户
+  必须卸载重装，数据全丢。
+
+没做的：静默安装（要 root / 设备管理员）、增量更新（4 MB 全量够快）、
+下载走自家 CDN（EdgeOne Blob 不支持公开读，见上游仓库的讨论）。
+
 ## 已知边界
 
 - **必须联网**：这是远程壳，不是离线 App。断网时靠浏览器 HTTP 缓存，页面可能加载出来但接口全挂。

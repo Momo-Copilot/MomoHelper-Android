@@ -79,6 +79,22 @@ public class MainActivity extends BridgeActivity {
                 Toast.makeText(this, "这个链接需要联网下载，暂不支持", Toast.LENGTH_SHORT).show();
             }
         });
+
+        // 自动更新：启动时查一次（24 小时内不重复），有新版本会弹窗
+        UpdateManager.check(this, false);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+
+        /*
+         * 用户从「安装未知应用」授权页回来时，接着把包装上。
+         *
+         * 不做这一步的话，授权完回到 App 什么都不会发生——用户以为更新失败，
+         * 而实际只是需要再点一次（还得等 24 小时或者重启）。
+         */
+        UpdateManager.onResume(this);
     }
 
     /** 状态栏配色：浅色模式白底黑字，深色模式深底白字 */

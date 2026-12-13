@@ -38,4 +38,11 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+        应用内更新要用：下载完新版本后调起系统安装器。
+        这不是「随时静默装应用」的权限——Android 8+ 仍需要用户在设置里
+        单独允许本应用安装未知应用，这里只是让那个入口存在。
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>
