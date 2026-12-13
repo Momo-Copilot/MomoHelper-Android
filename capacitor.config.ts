@@ -26,7 +26,27 @@ const config: CapacitorConfig = {
    */
   server: {
     url: 'https://ttxyy.yierbubu.fun',
-    cleartext: false
+    cleartext: false,
+
+    /**
+     * 墨墨 OAuth 授权页必须留在 WebView 里。
+     *
+     * 根因在 Capacitor 的 BridgeWebViewClient.shouldOverrideUrlLoading → Bridge.launchIntent()：
+     * 只要目标 host 不是 server.url 的 host、又不在这个白名单里，它就用
+     * Intent.ACTION_VIEW 把 URL 甩给系统浏览器，并 return true 阻止 WebView 自己加载。
+     * 墨墨授权页在 accounts.maimemo.com，于是「点登录 → 跳浏览器」；
+     * 登录完成后的 302 回到 ttxyy.yierbubu.fun/oauth/callback，就停在浏览器里——
+     * App 收不到回跳（没有 App Links / intent-filter），会话 Cookie 也种在
+     * Chrome 的 cookie jar 里，WebView 是另一个存储池，拿不到。
+     *
+     * 放行之后整条链闭合在同一个 WebView：
+     *   accounts.maimemo.com/oidc/auth → /interaction/xxx 登录表单
+     *   → 302 → ttxyy.yierbubu.fun/oauth/callback → 边缘函数换 token、种 momo_at
+     *
+     * 只列墨墨域（HostMask 按点分段精确匹配，*.maimemo.com 不匹配 a.b.maimemo.com），
+     * 其它外部链接（备案号、GitHub 等）维持原行为，仍然交给系统浏览器。
+     */
+    allowNavigation: ['*.maimemo.com', 'maimemo.com']
   },
 
   android: {

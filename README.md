@@ -23,9 +23,28 @@ WebView 直接加载线上地址，所以：
 | 网页改代码、加功能、改样式 | **不用**，部署即生效 |
 | 改应用名、图标、启动图 | 要，重新打包 |
 | 改返回键 / 导出 / 状态栏 | 要，重新打包 |
+| 改 `allowNavigation`（外部域留在 WebView 的名单） | 要，重新打包 |
 | 升级 Capacitor | 要，重新打包 |
 
 好处是网页保持单一真相源，永远不会出现「App 里是旧版本」这种事故。
+
+### 为什么要有 allowNavigation
+
+Capacitor 的 `Bridge.launchIntent()` 有一条硬规则：**顶层导航的目标 host 只要不是 `server.url` 的 host、又不在 `allowNavigation` 里，就用 `Intent.ACTION_VIEW` 甩给系统浏览器**，并且 return true 让 WebView 别加载。
+
+对远程壳来说这意味着「所有站外链接都会跳到浏览器」——大部分时候正好是我们想要的（备案号、外链文档）。但墨墨账号登录是一个**必须留在本进程内**的跨域流程：
+
+```
+ttxyy.yierbubu.fun/login  --点登录-->  accounts.maimemo.com/oidc/auth
+                                       accounts.maimemo.com/interaction/xxx（登录表单）
+                                       302 → ttxyy.yierbubu.fun/oauth/callback
+```
+
+一旦中间那段被甩到 Chrome：登录是成功的，但 302 落在 Chrome 里，App 既没有 intent-filter 把用户接回来（没做 App Links），会话 Cookie 也进了 Chrome 的 cookie jar —— WebView 是独立存储池，进 App 依然是未登录。这就是「跳浏览器，登完回不去」的完整解释。
+
+所以 `capacitor.config.ts` 里列了 `['*.maimemo.com', 'maimemo.com']`。匹配规则来自 Capacitor 的 `HostMask`：按点分段、逐段精确比较，`*` 只吃掉一段，所以 `*.maimemo.com` 匹配 `accounts.maimemo.com`，不匹配 `a.b.maimemo.com`。
+
+**副作用**：白名单域内的页面能拿到注入的 JS 桥（`MomoDownload`）。墨墨官方域可信任；不要图省事往里加 `*` 或 `*.com`。
 
 ## 出包
 
@@ -74,7 +93,8 @@ sdk.dir=/path/to/android-sdk
 
 - **必须联网**：这是远程壳，不是离线 App。断网时靠浏览器 HTTP 缓存，页面可能加载出来但接口全挂。
 - **数据与手机浏览器不共享**：WebView 是独立存储池，首次打开要重填墨墨 Token、重拉词库（约 80 秒）。
-- **GitHub OAuth 走不通**：WebView 里跳转 GitHub 登录后回跳不了，用 Personal Access Token 代替。
+- **墨墨账号登录只在 WebView 内闭环**：靠 `server.allowNavigation` 放行 `*.maimemo.com`（见下文），别把这条删掉，删了就是「点登录跳浏览器，登完回不来」。
+- **GitHub OAuth 走不通**：同样的机制（Capacitor 会把非白名单域甩给系统浏览器），但 GitHub 侧对 WebView 登录不友好，即使加进白名单也不建议改，用 Personal Access Token。
 - **部分安卓 ROM 的 WebView 偏旧**：Next 16 的产物需要较新内核，Android 8 以下不保证。
 
 ## 为什么不做成能离线的内嵌模式
