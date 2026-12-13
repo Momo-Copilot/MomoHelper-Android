@@ -15,6 +15,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.Settings;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.core.content.ContextCompat;
@@ -53,6 +54,8 @@ import java.util.Locale;
  * 刻意没做的：静默安装（要 root 或设备管理员）、增量更新（自用没必要）。
  */
 public class UpdateManager {
+
+    private static final String TAG = "MomoUpdate";
 
     /** 版本信息接口。域名写死：这是壳自己的更新通道，不该跟着网页配置漂 */
     private static final String API = "https://ttxyy.yierbubu.fun/api/app/latest";
@@ -93,6 +96,7 @@ public class UpdateManager {
         if (!force) {
             long last = prefs.getLong(KEY_LAST_CHECK, 0L);
             if (System.currentTimeMillis() - last < CHECK_INTERVAL_MS) {
+                Log.i(TAG, "跳过检查：距上次 " + (System.currentTimeMillis() - last) / 60000 + " 分钟，未满 24 小时");
                 resumeDownloadIfAny(activity);
                 return;
             }
@@ -106,20 +110,33 @@ public class UpdateManager {
         new Thread(() -> {
             JSONObject info = fetchLatest();
 
-            if (info == null) return;
+            if (info == null) {
+                Log.w(TAG, "检查失败：接口没返回可用数据");
+                return;
+            }
 
             String version = clean(info.optString("version", ""));
             String url = info.optString("url", "");
 
-            if (version.isEmpty() || url.isEmpty()) return;
+            if (version.isEmpty() || url.isEmpty()) {
+                Log.w(TAG, "检查失败：version / url 为空");
+                return;
+            }
 
             String current = currentVersion(app);
 
-            if (!isNewer(version, current)) return;
+            if (!isNewer(version, current)) {
+                Log.i(TAG, "已是最新：本地 " + current + "，线上 " + version);
+                return;
+            }
 
             // 用户点过「稍后」的版本，除非版本号变了，否则不再打扰
-            if (version.equals(prefs(app).getString(KEY_SKIP, ""))) return;
+            if (version.equals(prefs(app).getString(KEY_SKIP, ""))) {
+                Log.i(TAG, "用户已推迟过 " + version + "，不再提示");
+                return;
+            }
 
+            Log.i(TAG, "发现新版本 " + version + "（本地 " + current + "）");
             activity.runOnUiThread(() -> showDialog(activity, version, url, info));
         }).start();
 
@@ -203,6 +220,8 @@ public class UpdateManager {
 
             long id = manager.enqueue(request);
 
+            Log.i(TAG, "开始下载 " + version + " → " + target.getAbsolutePath() + "（id=" + id + "）");
+
             prefs(app).edit()
                     .putLong(KEY_DOWNLOAD_ID, id)
                     .putString(KEY_DOWNLOAD_VERSION, version)
@@ -211,6 +230,7 @@ public class UpdateManager {
 
             registerReceiver(app);
         } catch (Exception e) {
+            Log.e(TAG, "下载失败", e);
             toast(activity, "下载失败：" + e.getMessage());
         }
     }
@@ -224,6 +244,8 @@ public class UpdateManager {
                 long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
 
                 if (id <= 0 || id != prefs(context).getLong(KEY_DOWNLOAD_ID, -1L)) return;
+
+                Log.i(TAG, "收到下载完成广播 id=" + id);
 
                 unregisterReceiver(context);
                 handleDownloadFinished(context, id);
@@ -281,6 +303,8 @@ public class UpdateManager {
             return;
         }
 
+        Log.i(TAG, "下载结束 status=" + status + "（8=成功，16=失败，4=暂停）");
+
         String version = prefs(context).getString(KEY_DOWNLOAD_VERSION, "");
         String expected = prefs(context).getString(KEY_DOWNLOAD_SHA, "");
 
@@ -312,6 +336,9 @@ public class UpdateManager {
          */
         if (expected != null && !expected.isEmpty()) {
             String actual = sha256(apk);
+
+            Log.i(TAG, "校验 sha256 期望 " + expected.substring(0, Math.min(8, expected.length())) + "… 实际 "
+                    + (actual == null ? "null" : actual.substring(0, Math.min(8, actual.length())) + "…"));
 
             if (actual != null && !actual.equalsIgnoreCase(expected)) {
                 // 删掉坏包，让用户重来时重新下载
@@ -347,6 +374,7 @@ public class UpdateManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !context.getPackageManager().canRequestPackageInstalls()) {
 
+            Log.i(TAG, "还没有「安装未知应用」权限，跳设置页");
             pendingApk = apk;
             awaitingPermission = true;
 
@@ -373,6 +401,7 @@ public class UpdateManager {
             Uri uri = FileProvider.getUriForFile(
                     context, context.getPackageName() + ".fileprovider", apk);
 
+            Log.i(TAG, "拉起系统安装器 " + apk.getName());
             Intent intent = new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
