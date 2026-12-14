@@ -1,9 +1,7 @@
 package fun.yierbubu.ttxyy;
 
 import android.content.ContentValues;
-import android.content.Context;
-import android.content.res.Configuration;
-import android.graphics.Color;
+import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,14 +9,11 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
-import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -38,10 +33,14 @@ import java.util.Locale;
  *   1. 返回键 —— 默认按一下直接退出 App，改成先网页回退
  *   2. 文件下载 —— 页面导出备份/日志/图片走的是 URL.createObjectURL(blob) + <a download>，
  *      WebView 的 DownloadListener 拿到的却是 blob: 地址，系统下载器处理不了
- *   3. 状态栏图标 —— 跟随系统明暗，否则暗色页面配黑图标等于瞎的
+ *   3. WebView 调试 —— 只在 debuggable 构建里打开，正式包不留远程调试入口
  *
- * 刻意没有启用 EdgeToEdge：网页本身没有为状态栏留出安全区，边缘到边缘会让顶部
- * 内容被状态栏压住。宁可少一点沉浸感，也不要把「今天」页的标题盖掉。
+ * 系统栏（沉浸式）不在这里管：
+ * 页面带 viewport-fit=cover，Capacitor 9 内置的 SystemBars 插件识别到之后就让
+ * WebView 铺满全屏，inset 交给页面自己用 env(safe-area-inset-*) 留白；
+ * 状态栏图标的明暗也由网页在主题切换时调 SystemBars.setStyle 同步。
+ * 所以这里删掉了旧版的 applyStatusBar()：targetSdk 35 起 setStatusBarColor()
+ * 已经是空操作，留着只会让「颜色到底谁说了算」更难查。
  */
 public class MainActivity extends BridgeActivity {
 
@@ -49,7 +48,19 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        applyStatusBar();
+        /*
+         * WebView 远程调试：只给 debuggable 构建开。
+         *
+         * 顺序不能提到 super.onCreate() 之前 —— Capacitor 的 Bridge 会在那里
+         * 按 config 里的 webContentsDebuggingEnabled（现在不配，默认 false）
+         * 调用一次静态开关，先设会被它覆盖掉，所以放在后面再盖一次。
+         *
+         * 用 ApplicationInfo.FLAG_DEBUGGABLE 而不是 BuildConfig.DEBUG：
+         * AGP 9 默认不生成 BuildConfig，为这一个常量去开 buildFeatures 不划算。
+         */
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
 
         WebView webView = getBridge().getWebView();
         if (webView == null) return;
@@ -95,20 +106,6 @@ public class MainActivity extends BridgeActivity {
          * 而实际只是需要再点一次（还得等 24 小时或者重启）。
          */
         UpdateManager.onResume(this);
-    }
-
-    /** 状态栏配色：浅色模式白底黑字，深色模式深底白字 */
-    private void applyStatusBar() {
-        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
-
-        Window window = getWindow();
-        window.setStatusBarColor(dark ? Color.parseColor("#0f172a") : Color.WHITE);
-
-        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-        if (controller != null) {
-            controller.setAppearanceLightStatusBars(!dark);
-        }
     }
 
     /**

@@ -52,8 +52,37 @@ const config: CapacitorConfig = {
   android: {
     /** 线上站点是 https，混不了内容；关掉减少攻击面 */
     allowMixedContent: false,
-    /** 用系统 WebView 自带调试，debug 包可用 chrome://inspect 排错 */
-    webContentsDebuggingEnabled: true
+
+    /**
+     * webContentsDebuggingEnabled 刻意不在这里写。
+     *
+     * 它会被 cap sync 固化进 assets/capacitor.config.json，debug 和 release
+     * 共用同一份，没法按构建类型区分：写 true 则正式包也开着 chrome://inspect，
+     * 写 false 则 debug 包也没法排错。
+     *
+     * 改由 MainActivity 按 ApplicationInfo.FLAG_DEBUGGABLE 决定（见那里），
+     * 默认值 false 也就是正式包的行为。
+     */
+  },
+
+  plugins: {
+    /**
+     * SystemBars 是 Capacitor 9 的内置插件，不需要列进 capacitor.plugins.json。
+     *
+     * 它默认按「WebView 上有没有 viewport-fit=cover」来决定 content 怎么排：
+     *   · 没有 → 给 decorView 加 padding，把内容裁在系统栏之间
+     *   · 有   → WebView 铺满，inset 交给页面自己处理
+     *
+     * 判定发生在页面首次 commit 之后（onPageCommitVisible 里跑一段 JS 检查
+     * meta viewport）。也就是说冷启动的头几十毫秒会先按「没有」排一遍，再
+     * requestApplyInsets() 切到「有」—— 肉眼就是上下跳一下。
+     *
+     * 这里提前把答案告诉它，省掉那次猜测和重排。改的是网页的 meta，所以
+     * 只能写死；哪天 web 去掉 viewport-fit=cover，这里也要一起删。
+     */
+    SystemBars: {
+      initialViewportFitValueHint: 'cover'
+    }
   }
 }
 
